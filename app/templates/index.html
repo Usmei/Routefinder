@@ -1,0 +1,160 @@
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pakistan Route Finder</title>
+    <!-- Load Google Maps JavaScript API with required libraries -->
+    <script src="https://maps.googleapis.com/maps/api/js?key={{ api_key }}&libraries=places,geometry,drawing"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        .map-container {
+            position: relative;
+            height: calc(100vh - 200px);
+            min-height: 600px;
+        }
+        .controls-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            max-width: 400px;
+        }
+        .route-info {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-md p-4">
+            <div class="max-w-7xl mx-auto flex justify-between items-center">
+                <h1 class="text-xl font-bold flex items-center gap-2">
+                    <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                              d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                    </svg>
+                    Pakistan Route Finder
+                </h1>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="p-4">
+            <div class="max-w-7xl mx-auto">
+                <!-- Map Container with Controls -->
+                <div class="map-container rounded-lg overflow-hidden shadow-lg">
+                    <!-- Controls Overlay -->
+                    <div class="controls-overlay">
+                        <div class="space-y-4">
+                            <!-- Location Inputs -->
+                            <div class="space-y-2">
+                                <div class="relative">
+                                    <input type="text" id="start-location" 
+                                           class="w-full pl-10 pr-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-500"
+                                           placeholder="Enter start location">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center">
+                                        <svg class="h-5 w-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <circle cx="12" cy="12" r="8"/>
+                                        </svg>
+                                    </div>
+                                </div>
+
+                                <div class="relative">
+                                    <input type="text" id="end-location" 
+                                           class="w-full pl-10 pr-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-500"
+                                           placeholder="Enter destination">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center">
+                                        <svg class="h-5 w-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                                  d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Route Options -->
+                            <div>
+                                <select id="route-preference" 
+                                        class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                                    <option value="fastest">Fastest Route</option>
+                                    <option value="shortest">Shortest Route</option>
+                                    <option value="scenic">Scenic Route</option>
+                                </select>
+                            </div>
+
+                            <!-- Find Route Button -->
+                            <button id="calculate-route" 
+                                    class="w-full bg-blue-600 text-white p-2 rounded-md hover:bg-blue-700 
+                                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
+                                           transition-colors duration-200 flex items-center justify-center gap-2">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                          d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                                </svg>
+                                Find Route
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Map Element -->
+                    <div id="map" class="w-full h-full"></div>
+
+                    <!-- Loading Overlay -->
+                    <div id="loading" class="hidden absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+                        <div class="bg-white p-4 rounded-lg shadow-lg text-center">
+                            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                            <p class="mt-4 text-gray-700">Calculating best route...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Route Information -->
+                <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Weather Info -->
+                    <div id="weather-card" class="bg-white rounded-lg shadow-lg p-4 hidden">
+                        <h2 class="text-lg font-semibold mb-4">Weather Conditions</h2>
+                        <div id="weather-info" class="space-y-4"></div>
+                    </div>
+
+                    <!-- Route Summary -->
+                    <div id="route-summary" class="bg-white rounded-lg shadow-lg p-4 hidden">
+                        <h2 class="text-lg font-semibold mb-4">Route Summary</h2>
+                        <div id="summary-info" class="space-y-4"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Additional Scripts -->
+    <script src="{{ url_for('static', filename='js/map.js') }}"></script>
+    <script>
+        // Initialize Pakistan borders
+        const pakistanBorders = {
+            "type": "Feature",
+            "properties": {},
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    // Pakistan boundary coordinates
+                    [
+                        [61.0, 23.5],
+                        [77.0, 23.5],
+                        [77.0, 37.0],
+                        [61.0, 37.0],
+                        [61.0, 23.5]
+                    ]
+                ]
+            }
+        };
+    </script>
+</body>
+</html>
